@@ -3,7 +3,7 @@ import { GameName, QuestionProps } from "../shared/types";
 import ActDrawDescribe from "./ActDrawDescribe";
 import ClosestWins from "./ClosestWins";
 import PutInOrder from "./PutInOrder";
-import ReverseCharades from "./ReverseCharades";
+import ReverseCharades, { CatchphraseTile } from "./ReverseCharades";
 import ScavengerSprint from "./ScavengerSprint";
 import WheelPuzzle from "./WheelPuzzle";
 
@@ -14,6 +14,8 @@ export const PARTY_GAME_COMPONENTS: Partial<Record<GameName, React.FC<QuestionPr
   [GameName.WHEEL]: WheelPuzzle,
   [GameName.ACT]: ActDrawDescribe,
   [GameName.CHARADES]: ReverseCharades,
+  // A Head to Head tile dealt Catchphrase (most words wins, word off the TV).
+  [GameName.CATCHPHRASE]: CatchphraseTile,
   [GameName.SCAVENGER]: ScavengerSprint,
   [GameName.CLOSEST]: ClosestWins,
   [GameName.ORDER]: PutInOrder,

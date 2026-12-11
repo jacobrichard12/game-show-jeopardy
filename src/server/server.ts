@@ -18,6 +18,7 @@ interface ServerToClientEvents {
   // `guest`: a guest pass (built-in questions only, no content packs).
   adminTokenResult: (data: { ok: boolean; guest?: boolean }) => void;
   sandboxPackResult: (data: { ok: boolean; reason?: string; pack?: SandboxPack }) => void;
+  sandboxRealContentResult: (data: { ok: boolean; reason?: string; gameData?: GameData }) => void;
   reconfigureError: (data: { reason: string }) => void;
   gameJoined: (data: { code: string; gameState: GameState }) => void;
   gameNotFound: (data: { code: string }) => void;
@@ -52,6 +53,8 @@ interface ClientToServerEvents {
   verifyAdminToken: (data: { adminToken?: string }) => void;
   // /sandbox: a content pack's questions and layout, to test it (same gate).
   sandboxPack: (data: { adminToken?: string; packId?: string }) => void;
+  // /sandbox/demo's "Real game content": the questions a new game would get.
+  sandboxRealContent: (data: { adminToken?: string }) => void;
   joinGame: (data: { code: string; adminKey?: string; adminToken?: string }) => void;
   gameStateUpdate: (data: { code: string; gameState: GameState }) => void;
   resetGameState: (data: { code: string }) => void;
@@ -303,6 +306,19 @@ io.on("connection", (socket) => {
         noDoubleJeopardy: !pack.doubleJeopardy,
       },
     });
+  });
+
+  // The sandbox demo's "Real game content": a fresh draw of the built-in
+  // banks, as a new game gets (createRoomGameData). Any host token: a guest
+  // sees the same questions in a real game anyway. Packs stay admin-only.
+  socket.on("sandboxRealContent", async (data) => {
+    if (!access(data?.adminToken)) {
+      console.warn(`Rejected sandboxRealContent from ${socket.id}`);
+      socket.emit("sandboxRealContentResult", { ok: false, reason: "Invalid host token." });
+      return;
+    }
+    const pool = await millionairePoolPromise;
+    socket.emit("sandboxRealContentResult", { ok: true, gameData: await createRoomGameData(pool) });
   });
 
   // Change the setup (teams, theme, content pack) before the game starts. The

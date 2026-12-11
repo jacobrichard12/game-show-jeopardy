@@ -200,11 +200,15 @@ describe("parsePack", () => {
     expect(pack.pages[1]).toEqual({ label: "Side", columns: [], sideGame: "charades" });
     expect(packBoard(pack)[1]).toMatchObject({ id: "custom-2", label: "Side", columns: [], sideGame: "charades" });
 
-    // Without its own words it uses the whole bank, shuffled per room.
+    // Without its own words it uses the whole word list, shuffled per room...
     const side = applyPack({ charades: {} } as unknown as GameData, pack).charades!.side;
     expect(side.category).toBe("Side");
     expect([...side.words].sort()).toEqual([...allCharadesWords()].sort());
-    expect(allCharadesWords().length).toBeGreaterThan(500);
+    expect(allCharadesWords().length).toBeGreaterThan(300);
+    // ...minus the words already dealt to board tiles, so they never repeat.
+    const [first, second, ...rest] = allCharadesWords();
+    const withTiles = applyPack({ charades: { 100: { words: [first, second] } } } as unknown as GameData, pack);
+    expect([...withTiles.charades!.side.words].sort()).toEqual([...rest].sort());
 
     const own = parsePack("p", {
       pages: [

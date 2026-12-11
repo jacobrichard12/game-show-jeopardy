@@ -1,5 +1,5 @@
 import React from "react";
-import { currentBoardPage } from "../shared/boardLayout";
+import { currentMinigame, isMinigameId, MINIGAMES, MinigameId } from "../shared/minigames";
 import { BoardPage, GameName, GameState } from "../shared/types";
 import AdminPointsButtons, { NoPointsButton } from "./AddPointsButtons";
 import { boardData, boardPageTabs } from "./boards";
@@ -11,7 +11,7 @@ import Minute from "./Minute";
 import { questionPreview } from "./questionPreview";
 import { PARTY_GAME_COMPONENTS } from "./partyGameComponents";
 import ScoreBoard from "./Scoreboard";
-import SideCharades from "./SideCharades";
+import MinigameView, { MinigamePicker } from "./MinigameView";
 import TitlePage from "./TitlePage";
 
 interface AdminPageWrapperProps {
@@ -51,10 +51,25 @@ const AdminPageWrapper: React.FC<AdminPageWrapperProps> = ({
   // Switching pages also switches the TV, so the room sees the same board.
   const pageTabs = boardPageTabs(gameState);
   const currentPage: BoardPage = gameState.boardPage ?? pageTabs[0].id;
+  // The Minigames tab sits after the board's pages: it shows a minigame on
+  // the host page and the TV (the one used last, else the first), with a
+  // selector to switch between them. A board tab goes back to the tiles;
+  // a minigame's own scores stay put meanwhile.
+  const minigame = currentMinigame(gameState);
+  const openMinigame = (id: MinigameId) =>
+    sendGameStateToServer({ ...gameState, minigame: id, lastMinigame: id });
   const handleSelectBoardPage = (page: BoardPage) => {
-    if (page === currentPage) return;
-    sendGameStateToServer({ ...gameState, boardPage: page });
+    if (page === currentPage && !minigame) return;
+    sendGameStateToServer({ ...gameState, boardPage: page, minigame: null });
   };
+  const handleSelectMinigames = () => {
+    if (minigame) return;
+    openMinigame(isMinigameId(gameState.lastMinigame) ? gameState.lastMinigame : MINIGAMES[0].id);
+  };
+  const tabClass = (selected: boolean) =>
+    `rounded px-3 py-1.5 text-sm font-semibold sm:px-4 sm:text-base ${
+      selected ? "bg-blue-600 text-white" : "text-gray-700 hover:bg-gray-300"
+    }`;
 
   const getAdminPageWrapperContent = () => {
     if (!gameState.started) {
@@ -157,11 +172,8 @@ const AdminPageWrapper: React.FC<AdminPageWrapperProps> = ({
             couple of lines on narrow screens; not needed once they fit in
             one row alongside this title at sm: and up. */}
         <div className="text-center mb-4 pt-16 sm:pt-0">
-          <h1 className="text-2xl font-bold mb-2">Host Page - Board</h1>
-          {/* Tabs only when the board has more than one page (Standard, or
-              a pack with "pages"). */}
-          {pageTabs.length > 1 && (
-          <>
+          <h1 className="text-2xl font-bold mb-2">Host Page - {minigame ? "Minigames" : "Board"}</h1>
+          {/* The board's pages (one tab each), then Minigames. */}
           <div
             role="group"
             aria-label="Board page"
@@ -171,26 +183,31 @@ const AdminPageWrapper: React.FC<AdminPageWrapperProps> = ({
               <button
                 key={page.id}
                 type="button"
-                aria-pressed={currentPage === page.id}
+                aria-pressed={!minigame && currentPage === page.id}
                 onClick={() => handleSelectBoardPage(page.id)}
-                className={`rounded px-3 py-1.5 text-sm font-semibold sm:px-4 sm:text-base ${
-                  currentPage === page.id
-                    ? "bg-blue-600 text-white"
-                    : "text-gray-700 hover:bg-gray-300"
-                }`}
+                className={tabClass(!minigame && currentPage === page.id)}
               >
                 {page.label}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={!!minigame}
+              onClick={handleSelectMinigames}
+              className={tabClass(!!minigame)}
+            >
+              Minigames
+            </button>
           </div>
           <p className="mt-1 text-xs text-gray-500">The TV shows the same page.</p>
-          </>
+          {minigame && (
+            <div className="mt-2">
+              <MinigamePicker value={minigame} onPick={openMinigame} />
+            </div>
           )}
         </div>
-        {/* A side-game page (a pack's Reverse Charades tab) has no tiles:
-            it is the game itself, with its own totals. */}
-        {currentBoardPage(gameState).sideGame === "charades" ? (
-          <SideCharades isAdmin gameState={gameState} sendGameStateToServer={sendGameStateToServer} />
+        {minigame ? (
+          <MinigameView id={minigame} isAdmin gameState={gameState} sendGameStateToServer={sendGameStateToServer} />
         ) : (
           <>
             <GameBoard

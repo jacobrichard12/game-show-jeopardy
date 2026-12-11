@@ -27,7 +27,9 @@ function previewText(gameState: GameState): string | undefined {
     case GameName.ACT:
       return `${q.mode[0].toUpperCase()}${q.mode.slice(1)}: ${q.word}`;
     case GameName.CHARADES:
-      return q.shared ? "words from the Reverse Charades tab" : q.category;
+      return q.shared ? "words from the Reverse Charades minigame" : q.category;
+    case GameName.CATCHPHRASE:
+      return `${q.words?.length ?? 0} words`;
     case GameName.SCAVENGER:
       return q.item;
     case GameName.CLOSEST:

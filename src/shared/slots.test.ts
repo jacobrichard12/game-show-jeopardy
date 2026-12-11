@@ -1,3 +1,6 @@
+import catchphraseWords from "../data/catchphraseWords.json";
+import charadesBank from "../data/charadesBank.json";
+import charadesWords from "../data/charadesWords.json";
 import headToHeadBank from "../data/headToHeadBank.json";
 import minuteBank from "../data/minuteBank.json";
 import partyGames from "../data/partyGames.json";
@@ -7,7 +10,15 @@ import sandboxMillionaire from "../data/sandbox/millionaire.json";
 import sandboxMinute from "../data/sandbox/minute.json";
 import sandboxParty from "../data/sandbox/party.json";
 import { ALPHABET } from "./partyGames";
-import { buildMillionaireQuestions, buildSlotBank, DIFFICULTY_SLOTS, DifficultyBank, shuffleArray } from "./slots";
+import {
+  buildCharadesTiles,
+  buildMillionaireQuestions,
+  buildSlotBank,
+  CHARADES_TILE_WORDS,
+  DIFFICULTY_SLOTS,
+  DifficultyBank,
+  shuffleArray,
+} from "./slots";
 import { Difficulty } from "./types";
 
 describe("buildSlotBank", () => {
@@ -63,7 +74,8 @@ describe("partyGames.json content", () => {
   const games = Object.keys(banks);
 
   it("covers all six party games", () => {
-    expect(games.sort()).toEqual(["act", "charades", "closest", "order", "scavenger", "wheel"]);
+    // Reverse Charades plays from its own word list (tested below).
+    expect(games.sort()).toEqual(["act", "closest", "order", "scavenger", "wheel"]);
   });
 
   it.each(games)("%s has enough entries for every board slot", (game) => {
@@ -97,20 +109,9 @@ describe("partyGames.json content", () => {
     });
   });
 
-  it("charades entries have a category and enough unique words for a few turns", () => {
-    all("charades").forEach((p) => {
-      expect(p.category.length).toBeGreaterThan(0);
-      expect(p.words.length).toBeGreaterThanOrEqual(10);
-      expect(new Set(p.words).size).toBe(p.words.length);
-    });
-  });
-
-  // Most act/charades words are imported from game-words
-  // (scripts/game-words/); a word should appear only once per game.
-  it.each([
-    ["act", (p: any) => [p.word]],
-    ["charades", (p: any) => p.words],
-  ])("%s has no repeated words across its entries", (game, wordsOf) => {
+  // Most act words are imported from game-words (scripts/game-words/); a
+  // word should appear only once per game.
+  it.each([["act", (p: any) => [p.word]]])("%s has no repeated words across its entries", (game, wordsOf) => {
     const words: string[] = all(game as string).flatMap(wordsOf as (p: any) => string[]);
     const keys = words.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, ""));
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
@@ -122,6 +123,49 @@ describe("partyGames.json content", () => {
       expect(p.items.length).toBeLessThanOrEqual(10);
       expect(new Set(p.items).size).toBe(p.items.length);
     });
+  });
+});
+
+const wordKey = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Reverse Charades: board tiles and the side game play from one word list.
+describe("Reverse Charades word list", () => {
+  const words: string[] = charadesWords.words;
+  const slots = Object.values(DIFFICULTY_SLOTS).flat();
+
+  it("has enough words for every board tile, with some left for a side game", () => {
+    expect(words.length).toBeGreaterThan(slots.length * CHARADES_TILE_WORDS);
+  });
+
+  it("has no repeated words", () => {
+    const keys = words.map(wordKey);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+  });
+
+  it("deals each tile its own words, none repeated across tiles", () => {
+    const tiles = buildCharadesTiles(words);
+    expect(Object.keys(tiles).map(Number).sort((a, b) => a - b)).toEqual([...slots].sort((a, b) => a - b));
+    const dealt = Object.values(tiles).flatMap((tile) => tile.words);
+    Object.values(tiles).forEach((tile) => expect(tile.words).toHaveLength(CHARADES_TILE_WORDS));
+    expect(new Set(dealt).size).toBe(dealt.length);
+  });
+
+  // The old themed bank is kept (unused) in charadesBank.json, culled so it
+  // never repeats the word list (scripts/game-words/charadesBank.js).
+  it("the archived bank repeats none of the word list", () => {
+    const listed = new Set(words.map(wordKey));
+    const banked = Object.values(charadesBank as Record<string, { words: string[] }[]>)
+      .flat()
+      .flatMap((list) => list.words);
+    expect(banked.filter((w) => listed.has(wordKey(w)))).toEqual([]);
+  });
+});
+
+describe("Catchphrase word list", () => {
+  it("has words, none repeated", () => {
+    const keys = (catchphraseWords.words as string[]).map(wordKey);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
   });
 });
 

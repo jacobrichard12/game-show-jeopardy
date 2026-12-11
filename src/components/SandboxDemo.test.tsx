@@ -66,8 +66,23 @@ describe("Sandbox whole-game demo", () => {
       fireEvent.click(within(host()).getByRole("button", { name: "Start Game" }));
     });
 
-    // Both screens move to the board, with the pack's tabs on the host.
-    expect(within(host()).getByRole("button", { name: "Reverse Charades" })).toBeInTheDocument();
+    // Both screens move to the board. The pack's side-game page isn't a
+    // tab of its own: Reverse Charades is on the Minigames tab.
+    expect(within(host()).queryByRole("button", { name: "Reverse Charades" })).toBeNull();
+    expect(within(tv()).getAllByText("Head to Head").length).toBeGreaterThan(0);
+
+    // The Minigames tab: host and TV switch to the first minigame; the
+    // board's tab goes back.
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Minigames" }));
+    });
+    expect(within(host()).getByRole("heading", { name: "Host Page - Minigames" })).toBeInTheDocument();
+    expect(within(host()).getByLabelText("Minigame")).toHaveValue("charades");
+    expect(within(tv()).getByText("Get ready…")).toBeInTheDocument();
+    expect(within(tv()).queryByText("Head to Head")).toBeNull();
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Main" }));
+    });
     expect(within(tv()).getAllByText("Head to Head").length).toBeGreaterThan(0);
 
     act(() => {
@@ -89,5 +104,113 @@ describe("Sandbox whole-game demo", () => {
       fireEvent.change(screen.getByLabelText("Team count"), { target: { value: "3" } });
     });
     expect(within(tv()).getByText("Team C")).toBeInTheDocument();
+  });
+
+  it("starts on sample content, and can load real game content from the server", () => {
+    render(<SandboxDemo />);
+    expect(screen.getByLabelText("Content")).toHaveValue("");
+    expect(screen.getByText(/Sample content ·/)).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Content"), { target: { value: "__real__" } });
+    });
+    expect(mockEmitted).toContainEqual(["sandboxRealContent", { adminToken: "secret" }]);
+    const realData = { feud: { 100: { prompt: "A real survey", answers: [] } } };
+    act(() => listeners.sandboxRealContentResult({ ok: true, gameData: realData }));
+    expect(screen.getByLabelText("Content")).toHaveValue("__real__");
+    expect(screen.getByText(/Real game content ·/)).toBeInTheDocument();
+
+    // Back to the samples.
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Content"), { target: { value: "" } });
+    });
+    expect(screen.getByText(/Sample content ·/)).toBeInTheDocument();
+  });
+
+  it("opens a Head to Head tile the bank dealt Scavenger Sprint as that game, with its own item", () => {
+    render(<SandboxDemo />);
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Content"), { target: { value: "__real__" } });
+    });
+    const realData = {
+      feud: {},
+      minute: {},
+      millionaire: {},
+      head: {},
+      headGames: { "100": "scavenger" },
+      scavenger: { 100: { item: "Column item" }, "head:100": { item: "Head to Head item" } },
+    };
+    act(() => listeners.sandboxRealContentResult({ ok: true, gameData: realData }));
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Start Game" }));
+    });
+    act(() => {
+      fireEvent.click(host().querySelector('[data-tile="head-100"]') as HTMLElement);
+    });
+    // The host sees the Scavenger Sprint item for this tile, not the column's.
+    expect(host().textContent).toMatch(/Up next: Scavenger Sprint: Head to Head item/);
+    expect(host().textContent).not.toMatch(/Column item/);
+    expect(within(tv()).getAllByText(/Head to Head/).length).toBeGreaterThan(0);
+  });
+
+  it("explains when real content is refused", () => {
+    render(<SandboxDemo />);
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Content"), { target: { value: "__real__" } });
+    });
+    act(() => listeners.sandboxRealContentResult({ ok: false, reason: "Invalid host token." }));
+    expect(screen.getByText("Invalid host token.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Content")).toHaveValue("");
+  });
+
+  it("changes the board theme mid-game from the host's Settings, and the Theme picker follows", () => {
+    render(<SandboxDemo />);
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Start Game" }));
+    });
+    expect(document.documentElement.getAttribute("data-theme")).toBeNull();
+
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: /Settings/ }));
+    });
+    const themes = within(host()).getByRole("group", { name: "Board theme" });
+    act(() => {
+      fireEvent.click(within(themes).getByRole("button", { name: /Neon/ }));
+    });
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Save" }));
+    });
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("neon");
+    expect(screen.getByLabelText("Theme")).toHaveValue("neon");
+  });
+
+  it("switches minigames with the selector on the Minigames tab, and reopens the last one", () => {
+    render(<SandboxDemo />);
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Start Game" }));
+    });
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Minigames" }));
+    });
+    act(() => {
+      fireEvent.change(within(host()).getByLabelText("Minigame"), { target: { value: "catchphrase" } });
+    });
+    expect(within(tv()).getByText("Catchphrase")).toBeInTheDocument();
+    // Board and back: the tab reopens Catchphrase.
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Classic Games" }));
+    });
+    expect(within(tv()).queryByText("Catchphrase")).toBeNull();
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Minigames" }));
+    });
+    expect(within(host()).getByLabelText("Minigame")).toHaveValue("catchphrase");
+    act(() => {
+      fireEvent.click(within(host()).getByRole("button", { name: "Start Team A's turn" }));
+    });
+    expect(within(host()).getByLabelText("Current word")).toHaveTextContent(/Sample phrase/);
+    expect(within(tv()).queryByLabelText("Current word")).toBeNull();
+    expect(within(tv()).getByText("Describe it, don't say it!")).toBeInTheDocument();
   });
 });

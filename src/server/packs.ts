@@ -1,5 +1,5 @@
 import fs from "fs";
-import partyGamesJson from "../data/partyGames.json";
+import charadesWordsJson from "../data/charadesWords.json";
 import path from "path";
 import { BoardColumn, CUSTOM_PAGE_ID, MAX_ROWS, standardColumnTitle, TILE_VALUES } from "../shared/boardLayout";
 import { DECOR_IDS, DecorId, isDecorId } from "../shared/decor";
@@ -51,8 +51,9 @@ export interface LoadedPack extends PackSummary {
   // The board's pages (tabs), each its columns left to right (titles
   // defaulted; invalid columns dropped). A one-page pack is one page labeled
   // with the pack's name.
-  // A side-game page has no columns: its tab goes straight into that game
-  // (Reverse Charades), with the page's own words or the whole bank.
+  // A side-game page has no columns and isn't a tab: it gives the Reverse
+  // Charades minigame (host's Minigames dropdown) the page's own words, or
+  // the word list minus the tiles' words.
   pages: { label: string; columns: BoardColumn[]; sideGame?: "charades"; words?: string[] }[];
   // Every page's columns, in order.
   columns: BoardColumn[];
@@ -463,15 +464,22 @@ export function applyPack(gameData: GameData, pack: LoadedPack): GameData {
     (result as any)[game] = { ...((gameData as any)[game] ?? {}), ...tiles };
   });
   // The Reverse Charades side game's list, shuffled per room: the page's own
-  // words, or every word in the bank.
+  // words, or the word list minus the words already dealt to board tiles, so
+  // the side game and the tiles never show the same word.
   const side = pack.pages.find((page) => page.sideGame === "charades");
   if (side) {
+    const onTiles = new Set(
+      Object.entries(result.charades ?? {})
+        .filter(([key, prompt]) => key !== SIDE_CHARADES_KEY && !prompt.shared)
+        .flatMap(([, prompt]) => prompt.words)
+    );
+    const words = side.words ?? allCharadesWords().filter((word) => !onTiles.has(word));
     result.charades = {
       ...(result.charades ?? {}),
-      [SIDE_CHARADES_KEY]: { category: side.label, words: shuffle(side.words ?? allCharadesWords()) },
+      [SIDE_CHARADES_KEY]: { category: side.label, words: shuffle(words) },
     };
   } else if (result.charades) {
-    // Tiles meant to share a side game that isn't there get the whole bank.
+    // Tiles meant to share a side game that isn't there get the whole list.
     const charades = { ...result.charades };
     Object.keys(charades).forEach((key) => {
       if (charades[key].shared) charades[key] = { ...charades[key], words: shuffle(allCharadesWords()), shared: false };
@@ -481,10 +489,9 @@ export function applyPack(gameData: GameData, pack: LoadedPack): GameData {
   return result;
 }
 
-// Every word in the Reverse Charades bank (all difficulties and categories).
+// The Reverse Charades word list (src/data/charadesWords.json).
 export function allCharadesWords(): string[] {
-  const bank = partyGamesJson.charades as Record<string, { words: string[] }[]>;
-  return Array.from(new Set(Object.values(bank).flat().flatMap((prompt) => prompt.words)));
+  return Array.from(new Set(charadesWordsJson.words));
 }
 
 function shuffle<T>(items: T[]): T[] {

@@ -35,6 +35,24 @@ export function buildSlotBank<T>(source: DifficultyBank<T>): Record<string, T> {
   return bank;
 }
 
+// Reverse Charades board tiles: one shuffled pass through the word list
+// (src/data/charadesWords.json), CHARADES_TILE_WORDS words per tile in turn,
+// so no word repeats across tiles in a game. That covers a turn to the
+// target (at most 7) with skips, and a steal; the rest of the list is left
+// for the Reverse Charades minigame (server/datagen.ts). A tile that runs out wraps.
+export const CHARADES_TILE_WORDS = 30;
+
+export function buildCharadesTiles(words: readonly string[]): Record<string, { words: string[] }> {
+  const slots = Object.values(DIFFICULTY_SLOTS).flat();
+  const shuffled = shuffleArray([...words]);
+  const tiles: Record<string, { words: string[] }> = {};
+  slots.forEach((slot, i) => {
+    const tileWords = shuffled.slice(i * CHARADES_TILE_WORDS, (i + 1) * CHARADES_TILE_WORDS);
+    if (tileWords.length) tiles[slot] = { words: tileWords };
+  });
+  return tiles;
+}
+
 // Millionaire trivia comes from OpenTDB, which rate-limits to ~1 request per
 // 5s per IP, so the server fetches one larger pool at startup and every room
 // draws a reshuffled slice from it (see server/datagen.ts). The browser

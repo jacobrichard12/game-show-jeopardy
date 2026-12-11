@@ -97,17 +97,17 @@ describe("Sandbox with a content pack", () => {
     expect(screen.getByRole("button", { name: /Reset scores/ })).toBeInTheDocument();
 
     // The side game has no tile picker or tile actions.
-    choose("Game mode", gameOption("Reverse Charades tab (side game)").value);
+    choose("Game mode", gameOption("Reverse Charades minigame").value);
     expect(screen.queryByLabelText("Tile value")).toBeNull();
     expect(screen.queryByLabelText("Double Jeopardy")).toBeNull();
     expect(screen.queryByRole("button", { name: /Reset scores/ })).toBeNull();
     expect(screen.getByRole("button", { name: /↺ Restart$/ })).toBeInTheDocument();
-    expect(screen.getByText(/Night · the Reverse Charades tab/)).toBeInTheDocument();
+    expect(screen.getByText(/Night · the Reverse Charades minigame/)).toBeInTheDocument();
   });
 
-  it("offers the pack's side game", () => {
+  it("plays the Reverse Charades minigame on the pack's own words", () => {
     loadPack();
-    choose("Game mode", gameOption("Reverse Charades tab (side game)").value);
+    choose("Game mode", gameOption("Reverse Charades minigame").value);
     expect(screen.getByRole("button", { name: "Reset totals" })).toBeInTheDocument();
     expect(within(tv()).getByText("Get ready…")).toBeInTheDocument();
   });

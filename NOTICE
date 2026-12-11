@@ -1,15 +1,3 @@
-# Third-party content
-
-## game-words
-
-Most of the `act` (Act / Draw / Describe) and `charades` (Reverse Charades)
-words in `partyGames.json` are a curated selection from
-[nick-aschenbach/game-words](https://github.com/nick-aschenbach/game-words)
-(commit `5301da97e9fc46813e4a60d6d348a1d40eda6a2b`), imported with
-`scripts/game-words/import.js`. The hand-written entries in those games are
-this project's own.
-
-```
 Copyright (c) 2014 Nick Aschenbach
 
 MIT License
@@ -32,4 +20,3 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```

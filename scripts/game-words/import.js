@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Imports curated words from nick-aschenbach/game-words (MIT, see
-// src/data/THIRD_PARTY_NOTICES.md) into src/data/partyGames.json:
-//   - "act"      (Act / Draw / Describe): charades words -> act, pictionary words -> draw
-//   - "charades" (Reverse Charades): themed lists of ~15 words
-// Only the "act" and "charades" keys change; the other games are re-serialized
+// NOTICE at the repo root):
+//   - "act" (Act / Draw / Describe) in src/data/partyGames.json: charades
+//     words -> act, pictionary words -> draw
+//   - the old Reverse Charades bank, src/data/charadesBank.json: themed lists
+//     of ~15 words. The game doesn't use it (it plays from
+//     src/data/charadesWords.json); it's culled against that list on every
+//     run (charadesBank.js).
+// Only "act" changes in partyGames.json; the other games are re-serialized
 // as they are. Hand-written entries are kept: on a re-run, entries identical to
 // what this script generates are replaced, everything else stays.
 //
@@ -14,6 +18,7 @@ const fs = require("fs");
 const path = require("path");
 
 const OUT = path.join(__dirname, "../../src/data/partyGames.json");
+const charadesBank = require("./charadesBank");
 const LIST_SIZE = 15; // target words per Reverse Charades list
 const MIN_LIST = 10; // slots.test.ts requires >= 10 words per list
 const DIFFS = ["easy", "medium", "hard"];
@@ -388,15 +393,23 @@ function main() {
   const generated = build(parseGameWords(yamlPath));
   const current = JSON.parse(fs.readFileSync(OUT, "utf8"));
   current.act = merge(current.act, generated.act, (e) => [e.word]);
-  current.charades = merge(current.charades, generated.charades, (e) => e.words);
+  delete current.charades;
   fs.writeFileSync(OUT, serialize(current));
+
+  const oldBank = JSON.parse(fs.readFileSync(charadesBank.BANK, "utf8"));
+  const { bank, removed } = charadesBank.cullBank(
+    merge(oldBank, generated.charades, (e) => e.words),
+    charadesBank.readWords()
+  );
+  fs.writeFileSync(charadesBank.BANK, charadesBank.serializeBank(bank));
+  console.log(`charades bank: ${removed.length} words culled (already in charadesWords.json, or repeated)`);
 
   DIFFS.forEach((d) => {
     const modes = {};
     current.act[d].forEach((e) => (modes[e.mode] = (modes[e.mode] || 0) + 1));
-    const words = current.charades[d].reduce((n, e) => n + e.words.length, 0);
+    const words = bank[d].reduce((n, e) => n + e.words.length, 0);
     console.log(
-      `act ${d}: ${current.act[d].length} ${JSON.stringify(modes)} | charades ${d}: ${current.charades[d].length} lists, ${words} words`
+      `act ${d}: ${current.act[d].length} ${JSON.stringify(modes)} | charades bank ${d}: ${bank[d].length} lists, ${words} words`
     );
   });
 }

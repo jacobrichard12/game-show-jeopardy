@@ -20,12 +20,12 @@ export interface BoardLayoutPage {
   // Round 1 tile values down each column (a custom pack's "rows"); missing =
   // all of TILE_VALUES (the usual 5 rows).
   values?: number[];
-  // A side-game page has no tiles: picking its tab goes straight into that
-  // game, played in open-ended rounds (SideCharades). Custom packs only.
+  // A pack's side-game page: no tiles, never a tab. It gives the Reverse
+  // Charades minigame (shared/minigames.ts) the pack's own word list.
   sideGame?: "charades";
 }
 
-export const STANDARD_PAGES: BoardLayoutPage[] = standardBoard.pages;
+export const STANDARD_PAGES: BoardLayoutPage[] = standardBoard.pages as BoardLayoutPage[];
 export const CUSTOM_PAGE_ID = "custom";
 // Round 1 tile values; Double Jeopardy doubles what the board shows. A board
 // can use fewer rows (the first N values); 5 is the most the normal question
@@ -41,11 +41,16 @@ export function pageValues(page: BoardLayoutPage): number[] {
 interface HasBoard {
   board?: BoardLayoutPage[];
   boardPage?: string;
+  // Head to Head tiles dealt another game this game (GameData.headGames).
+  gameData?: { headGames?: Record<string, string> };
 }
 
 // The pages a game shows: its own board if it has one, else Standard.
+// The board's pages of tiles. A pack's side-game page isn't one: its game
+// is a minigame, on the host's Minigames tab.
 export function boardPages(state: HasBoard): BoardLayoutPage[] {
-  return state.board && state.board.length > 0 ? state.board : STANDARD_PAGES;
+  const pages = (state.board ?? []).filter((page) => !page.sideGame);
+  return pages.length > 0 ? pages : STANDARD_PAGES;
 }
 
 // The page on screen now (falls back to the first page).
@@ -55,12 +60,16 @@ export function currentBoardPage(state: HasBoard): BoardLayoutPage {
 }
 
 // The game a tile plays as: its column's game unless the pack mixed in
-// another type for that tile. `slotKey` is the bank key (DJ: value/2 + 1).
+// another type for that tile, or (Head to Head) the bank dealt that tile a
+// game this time. `slotKey` is the bank key (DJ: value/2 + 1).
 export function tileGame(state: HasBoard, columnGame: string, slotKey: number): string {
   const column = boardPages(state)
     .flatMap((page) => page.columns)
     .find((c) => c.game === columnGame);
-  return column?.tiles?.[String(slotKey)] ?? columnGame;
+  const packed = column?.tiles?.[String(slotKey)];
+  if (packed) return packed;
+  if (columnGame === "head") return state.gameData?.headGames?.[String(slotKey)] ?? columnGame;
+  return columnGame;
 }
 
 export function isCustomBoard(state: HasBoard): boolean {

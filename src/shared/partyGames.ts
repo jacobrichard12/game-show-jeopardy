@@ -27,6 +27,7 @@ export const PARTY_GAME_NAMES: GameName[] = [
   GameName.WHEEL,
   GameName.ACT,
   GameName.CHARADES,
+  GameName.CATCHPHRASE,
   GameName.SCAVENGER,
   GameName.CLOSEST,
   GameName.ORDER,
@@ -272,6 +273,14 @@ export function scoreTeamOrder(
 
 // ---- Reverse Charades -------------------------------------------------------
 
+// Words a team must get on a Reverse Charades board tile to win it: $100
+// needs 3, up to $500 needing 7, by the tile's row (a Double Jeopardy row
+// has the same target; its points are doubled, not the target).
+export function charadesTarget(value: number, isDoubleJeopardy = false): number {
+  const row = Math.round(value / (isDoubleJeopardy ? 200 : 100));
+  return Math.min(7, Math.max(3, row + 2));
+}
+
 // The word at `index`, wrapping so a long game never runs off the list.
 export function charadesWord(words: readonly string[], index: number): string {
   if (words.length === 0) return "";
@@ -366,7 +375,8 @@ export function createInitialQuestionState(
       };
       return state;
     }
-    case GameName.CHARADES: {
+    case GameName.CHARADES:
+    case GameName.CATCHPHRASE: {
       const state: CharadesQuestionState = {
         promptVisible: false,
         clock: clock(),

@@ -7,7 +7,14 @@ import headToHeadBank from "../data/sandbox/head.json";
 import sandboxMillionaire from "../data/sandbox/millionaire.json";
 import minuteBank from "../data/sandbox/minute.json";
 import partyGames from "../data/sandbox/party.json";
-import { buildMillionaireQuestions, buildSlotBank, DifficultyBank, MillionairePool } from "../shared/slots";
+import {
+  buildMillionaireQuestions,
+  buildSlotBank,
+  DIFFICULTY_SLOTS,
+  DifficultyBank,
+  MillionairePool,
+  shuffleArray,
+} from "../shared/slots";
 import { ThemeId } from "../shared/themes";
 import {
   CharadesPrompt,
@@ -23,6 +30,7 @@ import {
   PerformPrompt,
   SandboxPack,
   ScavengerItem,
+  SIDE_CHARADES_KEY,
   WheelPuzzle as WheelPuzzleData,
 } from "../shared/types";
 
@@ -34,6 +42,8 @@ function asBank<T>(bank: unknown): DifficultyBank<T> {
 // uses. Minute and Head to Head read the real bank files; Feud and Millionaire
 // can't (the server reads CSVs from disk and calls the OpenTDB API), so they
 // use bundled samples in src/data/sandbox*.json.
+const SAMPLE_PHRASES = Array.from({ length: 12 }, (_, i) => `Sample phrase ${i + 1}`);
+
 export function buildSandboxGameData(): GameData {
   return {
     feud: buildSlotBank(asBank<FamilyFeudQuestion>(sandboxFeud)),
@@ -45,7 +55,26 @@ export function buildSandboxGameData(): GameData {
     scavenger: buildSlotBank(asBank<ScavengerItem>(partyGames.scavenger)),
     closest: buildSlotBank(asBank<ClosestQuestion>(partyGames.closest)),
     order: buildSlotBank(asBank<OrderPuzzle>(partyGames.order)),
-    charades: buildSlotBank(asBank<CharadesPrompt>(partyGames.charades)),
+    charades: {
+      ...buildSlotBank(asBank<CharadesPrompt>(partyGames.charades)),
+      // The Reverse Charades minigame: every sample word.
+      [SIDE_CHARADES_KEY]: {
+        category: "Reverse Charades",
+        words: shuffleArray(
+          Object.values(asBank<CharadesPrompt>(partyGames.charades))
+            .flat()
+            .flatMap((prompt) => prompt.words)
+        ),
+      },
+    },
+    // Catchphrase: filler, like the rest of the sandbox, on every tile slot
+    // (a Catchphrase tile) and for the minigame.
+    catchphrase: Object.fromEntries(
+      [...Object.values(DIFFICULTY_SLOTS).flat().map(String), SIDE_CHARADES_KEY].map((key) => [
+        key,
+        { words: shuffleArray(SAMPLE_PHRASES) },
+      ])
+    ),
   };
 }
 
@@ -91,17 +120,24 @@ export function newSandboxState(teamCount: number): GameState {
 }
 
 // A fresh sandbox game with the chosen content (sample, or a pack over it).
-export function freshBase(teamCount: number, pack: SandboxPack | null): GameState {
+// `base`: real game content from the server (the demo's "Real game
+// content"); missing = the samples.
+export function freshBase(teamCount: number, pack: SandboxPack | null, base?: GameData | null): GameState {
   return {
     ...newSandboxState(teamCount),
     ...packFields(pack),
-    gameData: withPack(buildSandboxGameData(), pack),
+    gameData: withPack(base ?? buildSandboxGameData(), pack),
   };
 }
 
 // A new full game: the lobby, with the chosen content and its layout.
-export function freshFullGame(teamCount: number, pack: SandboxPack | null, theme: ThemeId): GameState {
-  const base = freshBase(teamCount, pack);
+export function freshFullGame(
+  teamCount: number,
+  pack: SandboxPack | null,
+  theme: ThemeId,
+  realContent?: GameData | null
+): GameState {
+  const base = freshBase(teamCount, pack, realContent);
   return {
     ...base,
     started: false,

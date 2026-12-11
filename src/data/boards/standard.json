@@ -18,6 +18,10 @@
           "game": "minute"
         },
         {
+          "title": "Reverse Charades",
+          "game": "charades"
+        },
+        {
           "title": "Head to Head",
           "game": "head"
         }
@@ -34,10 +38,6 @@
         {
           "title": "Act, Draw, Describe",
           "game": "act"
-        },
-        {
-          "title": "Reverse Charades",
-          "game": "charades"
         },
         {
           "title": "Scavenger Sprint",

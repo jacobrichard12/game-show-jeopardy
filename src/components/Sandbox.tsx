@@ -34,7 +34,7 @@ import Millionaire from "./Millionaire";
 import Minute from "./Minute";
 import PutInOrder from "./PutInOrder";
 import QuestionWrapper from "./QuestionWrapper";
-import ReverseCharades from "./ReverseCharades";
+import ReverseCharades, { CatchphraseTile } from "./ReverseCharades";
 import ScavengerSprint from "./ScavengerSprint";
 import ScoreBoard from "./Scoreboard";
 import WheelPuzzle from "./WheelPuzzle";
@@ -56,7 +56,8 @@ type BankKey =
   | "scavenger"
   | "closest"
   | "order"
-  | "charades";
+  | "charades"
+  | "catchphrase";
 
 interface ModeDef {
   name: GameName;
@@ -108,14 +109,6 @@ const MODES: ModeDef[] = [
       "Set whose turn it is; that team orders the list. Drag their answer into the numbered slots (or click an item, then a slot) and it fills in on the TV. Check answer marks each slot and plays a cheer or a sad sound. Reveal all replaces the slots with the correct order. Then award the tile or use No points.",
   },
   {
-    name: GameName.CHARADES,
-    bank: "charades",
-    group: "party",
-    Component: ReverseCharades,
-    howTo:
-      "Start a team's turn (full clock starts); the team acts out the word on the TV for their guesser. Tap Got it or Skip. Repeat for each team, then award the tile to the most words.",
-  },
-  {
     name: GameName.FAMILY_FEUD,
     bank: "feud",
     group: "original",
@@ -146,6 +139,23 @@ const MODES: ModeDef[] = [
     Component: HeadToHead,
     howTo:
       "The TV shows players per team; Show Title reveals the challenge. The rules (host-only) appear on the host panel.",
+  },
+  {
+    name: GameName.CHARADES,
+    bank: "charades",
+    group: "original",
+    Component: ReverseCharades,
+    howTo:
+      "The team that picked it starts a turn and acts out the word on the TV for their guesser; Got it / Skip. Reach the target (3–7 words by value) to win; after a miss, another team can steal.",
+  },
+  {
+    // A Head to Head tile dealt Catchphrase (real games: a bank entry).
+    name: GameName.CATCHPHRASE,
+    bank: "catchphrase",
+    group: "original",
+    Component: CatchphraseTile,
+    howTo:
+      "Every team gets a turn: a describer reads the word on the host page (never the TV) and talks; Got it / Skip, End turn. Most words wins.",
   },
 ];
 
@@ -189,6 +199,8 @@ function buildRound(base: GameState, mode: ModeDef, tile: number, doubleJeopardy
 }
 
 // The Game dropdown's special entry: a pack's Reverse Charades side game.
+// The Reverse Charades minigame (from the host's Minigames dropdown in a
+// real game): always available, on the pack's own words if it has some.
 const SIDE_MODE = -1;
 const CHARADES_MODE = MODES.find((m) => m.name === GameName.CHARADES)!;
 
@@ -247,13 +259,11 @@ const Sandbox: React.FC = () => {
   selection.current = { modeIdx, tile, doubleJeopardy };
   const { packList, pack, message: packMessage, choosePack } = useSandboxPacks((loaded) => {
     const sel = selection.current;
-    // The side game belongs to a pack.
-    const nextMode = !loaded && sel.modeIdx === SIDE_MODE ? 0 : sel.modeIdx;
+    const nextMode = sel.modeIdx;
     setModeIdx(nextMode);
     setRound((r) => r + 1);
     setGameState((prev) => place(freshBase(prev.teams.length, loaded), nextMode, sel.tile, sel.doubleJeopardy));
   });
-  const hasSideGame = !!pack?.board.some((page) => page.sideGame === "charades");
 
   const sideMode = modeIdx === SIDE_MODE;
   const mode = MODES[modeIdx] ?? CHARADES_MODE;
@@ -330,11 +340,11 @@ const Sandbox: React.FC = () => {
     pack?.board.flatMap((page) => page.columns).find((c) => c.game === mode.name)?.title ?? getGameTitle(mode.name);
   const tileValue = doubleJeopardy ? tile * 2 : tile;
   const nowShowing = sideMode
-    ? `${contentName} · the Reverse Charades tab`
+    ? `${contentName} · the Reverse Charades minigame`
     : `${contentName} · ${columnTitle} $${tileValue}${doubleJeopardy ? " (Double Jeopardy)" : ""}` +
       (played.name !== mode.name ? ` → plays as ${getGameTitle(played.name)}` : "");
   const howTo = sideMode
-    ? "The pack's Reverse Charades tab: start a team's turn, tap Got it / Skip, End turn; totals carry over across rounds. Time turns with Toggle Timer."
+    ? "The Reverse Charades minigame (Minigames dropdown on the host page): teams go back and forth, start a team's turn, tap Got it / Skip, End turn; totals carry over across rounds. Time turns with Toggle Timer."
     : played.howTo;
 
   const hostPane = (
@@ -486,7 +496,7 @@ const Sandbox: React.FC = () => {
               className="rounded border px-1 py-1"
             >
               <optgroup label="Screens">
-                {hasSideGame && <option value={SIDE_MODE}>Reverse Charades tab (side game)</option>}
+                <option value={SIDE_MODE}>Reverse Charades minigame</option>
               </optgroup>
               {(["party", "original"] as const).map((group) => (
                 <optgroup key={group} label={group === "party" ? "Party games, one tile" : "Original games, one tile"}>

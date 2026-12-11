@@ -1,8 +1,9 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import charadesWords from "../data/charadesWords.json";
 import partyGames from "../data/partyGames.json";
 import { createInitialQuestionState } from "../shared/partyGames";
-import { buildSlotBank, DifficultyBank } from "../shared/slots";
+import { buildCharadesTiles, buildSlotBank, DifficultyBank } from "../shared/slots";
 import { createDefaultTeams, GameName, GameState, getGameTitle } from "../shared/types";
 import AdminPageWrapper from "./AdminPageWrapper";
 import PageWrapper from "./PageWrapper";
@@ -46,7 +47,7 @@ function roomState(overrides: Partial<GameState> = {}): GameState {
       head: {},
       wheel: bank(partyGames.wheel),
       act: bank(partyGames.act),
-      charades: bank(partyGames.charades),
+      charades: buildCharadesTiles(charadesWords.words),
       scavenger: bank(partyGames.scavenger),
       closest: bank(partyGames.closest),
       order: bank(partyGames.order),
@@ -79,7 +80,6 @@ const hostProps = () => ({
 const PARTY_TITLES = [
   "Guess That Word",
   "Act, Draw, Describe",
-  "Reverse Charades",
   "Scavenger Sprint",
   "Closest Wins",
   "Put It In Order",
@@ -89,18 +89,21 @@ describe("party board on the TV", () => {
   it("shows the classic board by default and the party board when the host switches", () => {
     const { rerender } = render(<PageWrapper gameState={roomState()} />);
     expect(screen.getByText("Family Feud")).toBeInTheDocument();
-    expect(screen.queryByText("Reverse Charades")).not.toBeInTheDocument();
+    // Reverse Charades is a Classic column, next to Feud and Millionaire.
+    expect(screen.getByText("Reverse Charades")).toBeInTheDocument();
+    expect(screen.queryByText("Guess That Word")).not.toBeInTheDocument();
 
     rerender(<PageWrapper gameState={roomState({ boardPage: "party" })} />);
     PARTY_TITLES.forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
     expect(screen.queryByText("Family Feud")).not.toBeInTheDocument();
+    expect(screen.queryByText("Reverse Charades")).not.toBeInTheDocument();
   });
 
   it("marks used party tiles on the party board", () => {
     render(<PageWrapper gameState={roomState({ boardPage: "party", answered: { wheel: [100] } })} />);
     const wheelTiles = screen.getAllByRole("button", { name: "$100" });
     // One $100 tile per party column; only Guess That Word's is used.
-    expect(wheelTiles).toHaveLength(6);
+    expect(wheelTiles).toHaveLength(5);
     expect(wheelTiles.filter((tile) => (tile as HTMLButtonElement).disabled)).toHaveLength(1);
   });
 
@@ -169,10 +172,12 @@ describe("a custom pack's one-page board", () => {
       ...overrides,
     });
 
-  it("host: shows the pack's columns and no page tabs", () => {
+  it("host: shows the pack's columns, its one page tab and Minigames", () => {
     const props = hostProps();
     render(<AdminPageWrapper gameState={custom()} {...props} />);
-    expect(screen.queryByRole("group", { name: "Board page" })).toBeNull();
+    const tabs = within(screen.getByRole("group", { name: "Board page" })).getAllByRole("button");
+    expect(tabs).toHaveLength(2);
+    expect(tabs[1]).toHaveTextContent("Minigames");
     expect(screen.getByText("Smith Family Feud")).toBeInTheDocument();
     expect(screen.getByText("Closest Wins")).toBeInTheDocument();
     expect(screen.queryByText("Guess That Word")).toBeNull();

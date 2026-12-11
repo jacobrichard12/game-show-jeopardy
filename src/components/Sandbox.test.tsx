@@ -440,12 +440,13 @@ describe("Sandbox", () => {
   });
 
   describe("Reverse Charades", () => {
-    it("each team takes a turn; Got it scores, Skip moves on, End turn hides the word", () => {
+    it("the picking team plays to the tile's target; a miss lets another team steal", () => {
       render(<Sandbox />);
       chooseGame("Reverse Charades");
       revealToTv();
 
-      // Before any turn the TV shows no word.
+      // $100 needs 3 words. Before any turn the TV shows no word.
+      expect(within(tv()).getByText(/to win/)).toHaveTextContent("Get 3 words to win");
       expect(within(tv()).getByText("Get ready…")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Got it/ })).toBeDisabled();
 
@@ -456,22 +457,95 @@ describe("Sandbox", () => {
       const firstWord = within(tv()).getByLabelText("Current word").textContent!;
       expect(firstWord.length).toBeGreaterThan(0);
 
-      const before = played.length;
+      let before = played.length;
       click(screen.getByRole("button", { name: /Got it/ }));
       expect(playedSince(before)).toEqual([expect.stringMatching(/yes-ding/)]);
       click(screen.getByRole("button", { name: "Skip" }));
       click(screen.getByRole("button", { name: /Got it/ }));
-      expect(within(tv()).getByText("2 words")).toBeInTheDocument();
+      expect(within(tv()).getByText("2 / 3")).toBeInTheDocument();
       expect(within(tv()).getByLabelText("Current word")).not.toHaveTextContent(firstWord);
 
+      // Time's up short of the target: the TV hides the word, others can steal.
       click(screen.getByRole("button", { name: "End turn" }));
-      expect(within(tv()).getByText("Get ready…")).toBeInTheDocument();
       expect(within(tv()).queryByLabelText("Current word")).toBeNull();
+      expect(within(tv()).getByText("So close! Steal?")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Redo Team A's turn" })).toBeInTheDocument();
+
+      click(screen.getByRole("button", { name: "Steal: Team B's turn" }));
+      expect(within(tv()).getByText(/Up now:/)).toHaveTextContent("Team B");
+      expect(within(tv()).getByText("0 / 3")).toBeInTheDocument();
+
+      // Reaching the target ends the turn with a cheer.
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      before = played.length;
+      click(screen.getByRole("button", { name: /Got it/ }));
+      expect(playedSince(before)).toEqual(
+        expect.arrayContaining([expect.stringMatching(/yes-ding/), expect.stringMatching(HAPPY)])
+      );
+      expect(within(tv()).getByRole("status")).toHaveTextContent("Team B made it!");
+      expect(within(tv()).getByText("3 / 3 ✓")).toBeInTheDocument();
+      expect(within(tv()).queryByLabelText("Current word")).toBeNull();
+      expect(screen.getByRole("button", { name: /Got it/ })).toBeDisabled();
+    });
+
+    it("the Reverse Charades minigame plays back and forth, with running totals and no target", () => {
+      render(<Sandbox />);
+      chooseGame("Reverse Charades minigame");
+      const teamRow = (name: string) => within(tv()).getByText(name).closest("li")!;
+
+      click(screen.getByRole("button", { name: "Start Team A's turn" }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      // No target: four words don't end the turn.
+      expect(screen.getByRole("button", { name: "End turn" })).toBeEnabled();
+      click(screen.getByRole("button", { name: "End turn" }));
 
       click(screen.getByRole("button", { name: "Start Team B's turn" }));
-      expect(within(tv()).getByText(/Up now:/)).toHaveTextContent("Team B");
-      expect(within(tv()).getByText("0 words")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Redo Team A's turn" })).toBeInTheDocument();
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: "End turn" }));
+      click(screen.getByRole("button", { name: "Start Team A's turn" }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: "End turn" }));
+
+      // Totals carry over across turns.
+      expect(teamRow("Team A")).toHaveTextContent("5 words");
+      expect(teamRow("Team B")).toHaveTextContent("1 word");
+      expect(within(tv()).queryByText(/to win/)).toBeNull();
+    });
+
+    it("a Catchphrase tile: every team plays, the word stays off the TV, most words wins", () => {
+      render(<Sandbox />);
+      chooseGame("Catchphrase");
+      revealToTv();
+      expect(within(tv()).getByText(/most words wins/)).toBeInTheDocument();
+
+      click(screen.getByRole("button", { name: "Start Team A's turn" }));
+      expect(within(host()).getByLabelText("Current word")).toBeInTheDocument();
+      expect(within(tv()).queryByLabelText("Current word")).toBeNull();
+      expect(within(tv()).getByText("Describe it, don't say it!")).toBeInTheDocument();
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      // No target: the turn keeps going until End turn.
+      expect(screen.getByRole("button", { name: "End turn" })).toBeEnabled();
+      click(screen.getByRole("button", { name: "End turn" }));
+
+      click(screen.getByRole("button", { name: "Start Team B's turn" }));
+      click(screen.getByRole("button", { name: /Got it/ }));
+      click(screen.getByRole("button", { name: "End turn" }));
+      expect(within(tv()).getByRole("status")).toHaveTextContent("Team A wins!");
+    });
+
+    it("a Double Jeopardy tile has the same target as its row", () => {
+      render(<Sandbox />);
+      chooseGame("Reverse Charades");
+      act(() => {
+        fireEvent.click(screen.getByLabelText("Double Jeopardy"));
+      });
+      revealToTv();
+      expect(within(tv()).getByText(/to win/)).toHaveTextContent("Get 3 words to win");
     });
   });
 
@@ -700,7 +774,7 @@ describe("Sandbox", () => {
     const games = Object.values(GameName).filter(
       (g) => !["board", "timer"].includes(g)
     );
-    expect(games).toHaveLength(10);
+    expect(games).toHaveLength(11);
 
     games.forEach((game) => {
       chooseGame(getGameTitle(game));

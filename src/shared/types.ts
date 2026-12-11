@@ -1,6 +1,7 @@
 import { BoardLayoutPage } from "./boardLayout";
 import { DecorId } from "./decor";
 import { ThemeId } from "./themes";
+import { MinigameId } from "./minigames";
 
 export interface TeamState {
     id: string;
@@ -35,10 +36,18 @@ export interface GameState {
     // exactly where the game was. pauseMessage = the host's line on the TV.
     paused?: boolean;
     pauseMessage?: string;
-    // A pack's Reverse Charades side-game page (SideCharades): running
-    // totals across as many rounds as the host likes. Its words are
+    // The minigame on screen (shared/minigames.ts), from the host's Minigames
+    // tab; missing/null = the board.
+    minigame?: MinigameId | null;
+    // The minigame shown last, so the Minigames tab reopens it.
+    lastMinigame?: MinigameId;
+    // The Reverse Charades minigame (SideCharades): running totals across as
+    // many rounds as the host likes. Its words are
     // gameData.charades[SIDE_CHARADES_KEY]. Missing = not started.
     sideCharades?: SideCharadesState;
+    // The Catchphrase minigame (words gameData.catchphrase). Missing = not
+    // started.
+    catchphrase?: TurnGameState;
     isDoubleJeopardy: boolean;
     // Which board page the host (and so the TV) is showing: a page id from
     // `board` (Standard: "classic" or "party"). Undefined means the first page.
@@ -137,6 +146,10 @@ export interface GameData {
     minute: MinuteQuestions;
     millionaire: MillionaireQuestions;
     head: HeadToHeadQuestions;
+    // Head to Head tiles that play another game this time (slot -> game), from
+    // the bank's { "type": … } entries; their questions are under
+    // "head:<slot>" in that game's bank (mixedTileKey). See tileGame.
+    headGames?: Record<string, HeadToHeadGameType>;
     // Party games. Optional until they're on the real board and the server
     // builds them (ROADMAP Tier 5); today only the /sandbox page fills them.
     wheel?: WheelPuzzles;
@@ -145,6 +158,10 @@ export interface GameData {
     closest?: ClosestQuestions;
     order?: OrderPuzzles;
     charades?: CharadesPrompts;
+    // Catchphrase (src/data/catchphraseWords.json, shuffled per game): the
+    // minigame's words under SIDE_CHARADES_KEY, a Head to Head tile's under
+    // "head:<slot>". Same shape as charades.
+    catchphrase?: CharadesPrompts;
 }
 
 export type FamilyFeudQuestions = Record<string, FamilyFeudQuestion>;
@@ -177,6 +194,10 @@ export interface MillionaireSubQuestion {
 }
 
 export type HeadToHeadQuestions = Record<string, HeadToHeadQuestion>;
+// Games a Head to Head bank entry can be instead of a challenge:
+// { "type": "scavenger" } in headToHeadBank.json ("wheel" = Guess That Word).
+export type HeadToHeadGameType = "scavenger" | "charades" | "catchphrase" | "wheel";
+export const HEAD_TO_HEAD_GAME_TYPES: HeadToHeadGameType[] = ["scavenger", "charades", "catchphrase", "wheel"];
 export interface HeadToHeadQuestion extends Question {
     title: string;
     players: number;
@@ -323,9 +344,10 @@ export interface OrderQuestionState extends QuestionState {
     checkCount: number;
 }
 
-// The Reverse Charades side game: one long word list, teams alternating
-// turns for as many rounds as the host likes (timed with Toggle Timer).
-export interface SideCharadesState {
+// A back-and-forth minigame (TurnWordGame: Reverse Charades, Catchphrase):
+// one long word list, teams alternating turns for as many rounds as the host
+// likes (timed with Toggle Timer).
+export interface TurnGameState {
     // The team currently acting, or null between turns.
     activeTeamId: string | null;
     // The team that played last, so the next team in line can be suggested.
@@ -339,6 +361,7 @@ export interface SideCharadesState {
     // Turns started so far (round = turns / teams, rounded up).
     turns: number;
 }
+export type SideCharadesState = TurnGameState;
 
 // A content pack as /sandbox gets it (server "sandboxPack", admin token
 // only): just the pack's own questions plus its layout. The sandbox keeps its
@@ -383,6 +406,8 @@ export enum GameName {
     CLOSEST = "closest",
     ORDER = "order",
     CHARADES = "charades",
+    // A Catchphrase tile (a Head to Head bank entry): most words wins.
+    CATCHPHRASE = "catchphrase",
 }
 
 /**
@@ -449,6 +474,8 @@ export function getGameTitle(gameName: GameName): string {
             return "Put It In Order";
         case GameName.CHARADES:
             return "Reverse Charades";
+        case GameName.CATCHPHRASE:
+            return "Catchphrase";
         default:
             return "No Entry for Game Yet";
     }

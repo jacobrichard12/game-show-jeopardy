@@ -13,11 +13,10 @@ The board has two pages, each tile worth 100–500 points, plus a Double Jeopard
 | **Family Feud:** guess the top survey answers | **Guess That Word:** hangman-style phrase puzzle |
 | **Who Wants to Be a Millionaire:** three multiple-choice questions per tile | **Act, Draw, Describe:** charades, pictionary or clue-giving against the clock |
 | **Minute to Win It:** a physical challenge, demo video on the TV | **Scavenger Sprint:** first team to bring the item wins |
-| **Head to Head:** players from each team face off | **Closest Wins:** every team guesses a number; closest wins |
-| | **Put It In Order:** sort 4–5 items (by year, size, …) |
-| | **Reverse Charades:** the whole team acts, one person guesses |
+| **Reverse Charades:** the whole team acts, one person guesses; get 3–7 words (by tile value) to win, or another team steals | **Closest Wins:** every team guesses a number; closest wins |
+| **Head to Head:** players from each team face off, or a mini round of Scavenger Sprint, Guess That Word, Reverse Charades or Catchphrase | **Put It In Order:** sort 4–5 items (by year, size, …) |
 
-Also: a YouTube countdown timer overlay, sound effects on the TV, team scores always on screen, a "We'll be right back" pause screen, custom content packs for an event (see *Content*), and sandbox pages for trying the games without starting a real one.
+Also: a YouTube countdown timer overlay, sound effects on the TV, team scores always on screen, a "We'll be right back" pause screen, a **Minigames** tab on the host page with a selector (Reverse Charades and Catchphrase, played back and forth with running totals; more can be added), custom content packs for an event (see *Content*), and sandbox pages for trying the games without starting a real one.
 
 ## Quick start
 
@@ -43,7 +42,7 @@ To try the games without a room, open **http://localhost:3000/sandbox**: it show
 | `/host/CODE` | Host control panel |
 | `/watch/CODE` | TV display (read-only) |
 | `/sandbox` | Test bench for every game, tile by tile, with placeholder questions (always on in dev; in production only if `REACT_APP_SANDBOX=true` at build). Asks for a host token when `ADMIN_TOKEN` is set; content packs load for the admin token only |
-| `/sandbox/demo` | A whole game in one window, host page and TV side by side, without a room. Same access as `/sandbox` |
+| `/sandbox/demo` | A whole game in one window, host page and TV side by side, without a room. Sample content by default; *Content* can switch to the real questions a new game gets, or (admin token) a content pack. Same access as `/sandbox` |
 
 ## Configuration
 
@@ -86,13 +85,15 @@ The app is React (Create React App, TypeScript, Tailwind) with an Express + Sock
 
 Questions live in `src/data/`:
 - `feud4.csv`–`feud7.csv`: Family Feud surveys (the number is how many answers).
-- `minuteBank.json`, `headToHeadBank.json`: Minute to Win It challenges (with YouTube demo links) and Head to Head matchups.
-- `partyGames.json`: all six party games.
+- `minuteBank.json`, `headToHeadBank.json`: Minute to Win It challenges (with YouTube demo links) and Head to Head matchups. A Head to Head entry can instead be `{ "type": "scavenger" }`, `"wheel"` (Guess That Word), `"charades"` or `"catchphrase"`: shuffled in with the challenges, it plays that game on the tile it lands on, with its own item, puzzle or words (a Scavenger item or Guess That Word puzzle is picked at random from the same difficulty as the tier the entry is in). Catchphrase there: every team gets a turn, most words wins.
+- `partyGames.json`: five of the party games.
+- `catchphraseWords.json`: Catchphrase words (577, from game-words' medium and hard Catchphrase lists; MIT, see `NOTICE`), shared between Head to Head Catchphrase tiles and the minigame. A describer reads each word on the host laptop and talks; the TV never shows it.
+- `charadesWords.json`: the Reverse Charades word list. Each game deals every board tile its own words and gives the rest to the **Reverse Charades minigame**, where teams go back and forth with running totals. (`charadesBank.json` is the old themed bank, kept but unused; `scripts/game-words/` culls it against the list.)
 - Millionaire questions are fetched from [Open Trivia DB](https://opentdb.com) when the server starts.
 
 Each game needs at least 4 easy, 4 medium and 2 hard entries.
 
-**Content packs** (`src/data/custom/*.json`) give an event its own board: its questions, title screen and layout, up to 4 pages (a page can be a side game such as Reverse Charades). The host picks one on Create Game. Start from `template.json`, and run `npm run check-pack` to validate. Files starting with `_` are drafts and aren't loaded. Pack questions are sent only to games that use the pack, never to guests. `content-prompts/` has ready-made AI prompts for writing party-game content, and `scripts/` has the import tools for Feud and the word games. Third-party data licenses are in `src/data/THIRD_PARTY_NOTICES.md`.
+**Content packs** (`src/data/custom/*.json`) give an event its own board: its questions, title screen and layout, up to 4 pages (a page can be a side game such as Reverse Charades). The host picks one on Create Game. Start from `template.json`, and run `npm run check-pack` to validate. Files starting with `_` are drafts and aren't loaded. Pack questions are sent only to games that use the pack, never to guests. `content-prompts/` has ready-made AI prompts for writing party-game content, and `scripts/` has the import tools for Feud and the word games. Third-party license: `NOTICE`.
 
 ## Deployment
 

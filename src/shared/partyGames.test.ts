@@ -1,5 +1,6 @@
 import {
   bestTeams,
+  charadesTarget,
   charadesWord,
   computeClosestResult,
   countRevealedLetters,
@@ -269,6 +270,21 @@ describe("setClockSeconds / startClock", () => {
   it("startClock runs from the time left", () => {
     const paused = { ...clock, running: false };
     expect(startClock(paused)).toEqual({ ...paused, running: true, runId: 4 });
+  });
+});
+
+describe("charadesTarget", () => {
+  it("asks for 3 words at $100 up to 7 at $500", () => {
+    expect([100, 200, 300, 400, 500].map((v) => charadesTarget(v))).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it("gives a Double Jeopardy row the same target (the points double, not the words)", () => {
+    expect([200, 400, 600, 800, 1000].map((v) => charadesTarget(v, true))).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it("stays between 3 and 7 for odd values", () => {
+    expect(charadesTarget(0)).toBe(3);
+    expect(charadesTarget(2000)).toBe(7);
   });
 });
 
